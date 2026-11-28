@@ -1,0 +1,6 @@
+Respiratory sound clips in this folder are derived from SPRSound:
+Open-Source SJTU Paediatric Respiratory Sound Database
+https://github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+Changes: converted from WAV to MP3, high-pass filtered (60 Hz) and loudness-normalised.
+File names keep the original recording identifiers (BioCAS2022 train set).
