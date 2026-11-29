@@ -115,7 +115,7 @@ export function AjustesPage() {
         </a>
         <label className="field">
           {t('geminiKey')}
-          <input className="input" type="password" autoComplete="off" placeholder="AIza… / AQ.…" value={key} onChange={(e) => setKey(e.target.value.trim())} />
+          <input className="input" type="password" autoComplete="off" placeholder="AIza… / AQ.…" value={key} onChange={(e) => setKey(e.target.value)} />
         </label>
         <details>
           <summary className="small muted">{t('geminiModel')} ({t('optional')})</summary>

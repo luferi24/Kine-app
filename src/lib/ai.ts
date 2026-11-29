@@ -12,7 +12,15 @@ export const DEFAULT_MODEL = 'gemini-flash-latest';
 const API = 'https://generativelanguage.googleapis.com';
 const INLINE_MAX = 14 * 1024 * 1024; // ~20 MB por petición tras codificar en base64
 
-export const getGeminiKey = () => readLS<string>('geminiKey', '').trim();
+/** Quita espacios, saltos de línea y caracteres invisibles que se cuelan al copiar. */
+export const cleanKey = (k: string) => k.replace(/[^\x21-\x7E]/g, '');
+export const getGeminiKey = () => cleanKey(readLS<string>('geminiKey', ''));
+const withKey = (url: string, key: string) => url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key);
+
+function netError(e: unknown) {
+  const m = String((e as Error)?.message || e);
+  return /load failed|failed to fetch|networkerror|network/i.test(m) ? 'network' : m;
+}
 export const getGeminiModel = () => readLS<string>('geminiModel', '').trim() || DEFAULT_MODEL;
 
 const INLINE_MIME = /^(application\/pdf|image\/(png|jpeg|webp|heic|heif)|audio\/|video\/|text\/)/;
@@ -63,7 +71,7 @@ async function apiError(r: Response) {
     const j = await r.json();
     msg = j.error?.message || msg;
   } catch { /* */ }
-  if (r.status === 400 && /API key/i.test(msg)) return 'invalid_key';
+  if ((r.status === 400 || r.status === 401 || r.status === 403) && /API key|permission|unauth/i.test(msg)) return 'invalid_key';
   if (r.status === 429) return 'quota';
   if (r.status === 404) return 'model_not_found';
   return msg;
@@ -79,16 +87,16 @@ async function uploadToGemini(blob: Blob, mime: string, name: string, key: strin
     blob,
     `\r\n--${boundary}--\r\n`
   ]);
-  const r = await fetch(`${API}/upload/v1beta/files?uploadType=multipart`, {
+  const r = await fetch(withKey(`${API}/upload/v1beta/files?uploadType=multipart`, key), {
     method: 'POST',
-    headers: { 'x-goog-api-key': key, 'Content-Type': `multipart/related; boundary=${boundary}` },
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body
   });
   if (!r.ok) throw new Error(await apiError(r));
   let file = (await r.json()).file;
   for (let i = 0; i < 60 && file?.state === 'PROCESSING'; i++) {
     await new Promise((res) => setTimeout(res, 2000));
-    const g = await fetch(`${API}/v1beta/${file.name}`, { headers: { 'x-goog-api-key': key } });
+    const g = await fetch(withKey(`${API}/v1beta/${file.name}`, key));
     if (!g.ok) throw new Error(await apiError(g));
     file = await g.json();
   }
@@ -168,9 +176,9 @@ export async function generateStudy(itemId: string): Promise<void> {
     if (item.description) parts.push({ text: `Descripción del usuario: ${item.description}` });
     parts.push({ text: prompt(item) });
 
-    const r = await fetch(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const r = await fetch(withKey(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`, key), {
       method: 'POST',
-      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4, maxOutputTokens: 32768 }
@@ -183,7 +191,7 @@ export async function generateStudy(itemId: string): Promise<void> {
     const data = sanitize(JSON.parse(text));
     await updateItem(itemId, { ai: { status: 'done', data, model, updatedAt: new Date().toISOString() } });
   } catch (e) {
-    await updateItem(itemId, { ai: { status: 'error', error: String((e as Error).message || e), model, updatedAt: new Date().toISOString() } });
+    await updateItem(itemId, { ai: { status: 'error', error: netError(e), model, updatedAt: new Date().toISOString() } });
   }
 }
 
@@ -212,16 +220,19 @@ function sanitize(d: Partial<AiStudy>): AiStudy {
 }
 
 /** Prueba la clave con una petición mínima. */
-export async function testGemini(key: string, model: string): Promise<'ok' | string> {
+export async function testGemini(rawKey: string, model: string): Promise<'ok' | string> {
+  if (rawKey.includes('…') || rawKey.includes('...')) return 'truncated_key';
+  const key = cleanKey(rawKey);
+  if (key.length < 20) return 'truncated_key';
   try {
-    const r = await fetch(`${API}/v1beta/models/${encodeURIComponent(model || DEFAULT_MODEL)}:generateContent`, {
+    const r = await fetch(withKey(`${API}/v1beta/models/${encodeURIComponent(model || DEFAULT_MODEL)}:generateContent`, key), {
       method: 'POST',
-      headers: { 'x-goog-api-key': key.trim(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo: OK' }] }], generationConfig: { maxOutputTokens: 20 } })
     });
     if (!r.ok) return await apiError(r);
     return 'ok';
   } catch (e) {
-    return String((e as Error).message || e);
+    return netError(e);
   }
 }

@@ -263,6 +263,14 @@ const dict = {
   aiErr_no_key: { es: 'Falta la clave de Gemini (Ajustes).', en: 'Gemini key missing (Settings).' },
   aiErr_invalid_key: { es: 'La clave de Gemini no es válida. Revísala en Ajustes.', en: 'Invalid Gemini key. Check Settings.' },
   aiErr_quota: { es: 'Se alcanzó el límite gratuito de Gemini. Intenta más tarde.', en: 'Gemini free quota reached. Try later.' },
+  aiErr_network: {
+    es: 'No se pudo conectar con Google. Revisa tu internet y, si usas un bloqueador de contenido, VPN o "Relay privado" de iCloud, desactívalo e intenta de nuevo.',
+    en: 'Could not reach Google. Check your connection and disable any content blocker, VPN or iCloud Private Relay, then retry.'
+  },
+  aiErr_truncated_key: {
+    es: 'La clave parece incompleta. En AI Studio toca el ícono de copiar 📋 junto a la clave (no copies el texto con "…").',
+    en: 'The key looks incomplete. In AI Studio tap the copy icon 📋 next to the key (don’t copy the text with "…").'
+  },
   aiErr_model_not_found: { es: 'El modelo no existe. Deja el campo Modelo vacío en Ajustes.', en: 'Model not found. Leave the Model field empty in Settings.' }
 } satisfies Record<string, L>;
 
