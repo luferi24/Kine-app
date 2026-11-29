@@ -6,7 +6,7 @@ App web de kinesiología con diseño futurista, pensada primero para celular e i
 
 | Sección | Qué incluye |
 |---|---|
-| **Materia** | Temas por área (cardiorrespiratorio, neuro, musculoesquelético, pediatría, geriatría, deportiva, suelo pélvico, UCI, vestibular), con referencias. Además, los PDF, Word, PowerPoint e imágenes que suba la comunidad. |
+| **Materia** | Temas por área (cardiorrespiratorio, neuro, musculoesquelético, pediatría, geriatría, deportiva, suelo pélvico, UCI, vestibular), con referencias. Además, tus propios PDF, Word, PowerPoint e imágenes. |
 | **Ejercicios** | Fichas con objetivo, indicaciones, contraindicaciones, ejecución, series, repeticiones y descanso, más un video o GIF opcional. Se pueden crear ejercicios nuevos. |
 | **Pauta** | Arma una pauta para un paciente con dosificación editable. Se imprime o guarda como PDF, se comparte por WhatsApp y se puede guardar. |
 | **Modelos 3D** | Rodilla, pulmones, columna lumbar, encéfalo y oído interno. Se rotan, se acercan, se separan las piezas y se toca una estructura para ver su descripción. También muestra modelos `.glb` subidos. |
