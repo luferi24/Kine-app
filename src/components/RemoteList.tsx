@@ -24,8 +24,10 @@ export function RemoteRow({ it }: { it: RemoteItem }) {
       <div className="grow">
         <h3>{it.title}</h3>
         <p>
-          {p(a.short)} · {it.author || '—'} · {new Date(it.createdAt).toLocaleDateString()} {it.size ? '· ' + formatBytes(it.size) : ''}
+          {p(a.short)} · {new Date(it.createdAt).toLocaleDateString()} {it.size ? '· ' + formatBytes(it.size) : ''}
         </p>
+        {it.ai?.status === 'done' && <span className="tag" style={{ marginTop: 4 }}>IA ✓</span>}
+        {it.ai?.status === 'pending' && <span className="tag" style={{ marginTop: 4, ['--c' as string]: '#fbbf24' }}>IA…</span>}
       </div>
       <Icon name="chevron" size={18} className="muted" />
     </Link>
@@ -34,26 +36,20 @@ export function RemoteRow({ it }: { it: RemoteItem }) {
 
 export function RemoteList({ section, onUpload }: { section: Section; onUpload: () => void }) {
   const { t, area } = useApp();
-  const { items, loading, error, configured, refresh } = useRemoteIndex();
+  const { items } = useRemoteIndex();
   const list = filterRemote(items, section, area).filter((i) => !i.extra?.linkTo);
   return (
     <>
       <div className="section-title">
-        <Icon name="cloud" size={18} />
+        <Icon name="file" size={18} />
         <h2>{t('sharedFiles')}</h2>
-        <button className="iconbtn plain" onClick={refresh} aria-label={t('retry')} disabled={loading}>
-          <Icon name="refresh" size={18} />
-        </button>
       </div>
-      {!configured && <p className="notice info small">{t('notConfigured')}</p>}
-      {configured && error && <p className="notice small">{error === 'offline' ? t('offline') : `${t('error')}: ${error}`}</p>}
-      {configured && loading && list.length === 0 && <p className="muted small">{t('loading')}</p>}
       <div className="grid auto">
         {list.map((it) => (
           <RemoteRow key={it.id} it={it} />
         ))}
       </div>
-      {configured && !loading && list.length === 0 && (
+      {list.length === 0 && (
         <button className="card hover empty" style={{ width: '100%' }} onClick={onUpload}>
           <Icon name="upload" /> <div>{t('uploadFile')}</div>
         </button>

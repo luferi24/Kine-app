@@ -43,7 +43,7 @@ export function usePersistent<T>(key: string, fallback: T): [T, (v: T | ((p: T) 
 
 export const BACKUP_KEYS = [
   'lang', 'favorites', 'notes', 'customCards', 'customQuiz', 'cardProgress', 'quizStats',
-  'soundStats', 'pauta', 'pautas', 'apiUrl', 'authorName', 'uploadCode', 'deviceToken', 'area'
+  'soundStats', 'pauta', 'pautas', 'area', 'aiOnUpload', 'geminiModel', 'aiInQuiz'
 ];
 
 export function exportBackup(): string {

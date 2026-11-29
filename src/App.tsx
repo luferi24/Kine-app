@@ -11,7 +11,7 @@ import { EstudioPage } from './pages/Estudio';
 import { BibliotecaPage, RemoteItemPage } from './pages/Biblioteca';
 import { SearchPage } from './pages/Search';
 import { FavoritosPage, NotasPage } from './pages/Personal';
-import { AjustesPage, SetupPage } from './pages/Ajustes';
+import { AjustesPage } from './pages/Ajustes';
 
 // El visor 3D (three.js) se carga solo al abrir la sección.
 const ModelosList = lazy(() => import('./pages/Modelos').then((m) => ({ default: m.ModelosList })));
@@ -41,7 +41,6 @@ export function App() {
               <Route path="favoritos" element={<FavoritosPage />} />
               <Route path="notas" element={<NotasPage />} />
               <Route path="ajustes" element={<AjustesPage />} />
-              <Route path="setup" element={<SetupPage />} />
               <Route path="menu" element={<MenuPage />} />
               <Route path="*" element={<Home />} />
             </Route>

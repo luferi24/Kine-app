@@ -45,8 +45,8 @@ export function search(q: string, lang: Lang, remote: RemoteItem[]): Hit[] {
     add('card:' + x.id, x.front[lang], x.back[lang], `/estudio`, 'cards', both(x.front) + ' ' + both(x.back));
   }
   for (const x of remote) {
-    add('remote:' + x.id, x.title, [x.author, x.source].filter(Boolean).join(' · '), remoteHref(x), 'cloud',
-      [x.title, x.description, x.source, x.author, x.fileName].join(' '));
+    add('remote:' + x.id, x.title, x.source || x.fileName || '', remoteHref(x), 'file',
+      [x.title, x.description, x.source, x.fileName, both(x.ai?.data?.summary), ...(x.ai?.data?.keyPoints ?? []).map(both)].join(' '));
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, 60);
 }

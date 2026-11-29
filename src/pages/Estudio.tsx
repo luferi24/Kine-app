@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
 import { AreaTag } from '../components/AreaTag';
 import type { AreaId, Flashcard, QuizQ } from '../lib/types';
+import { useRemoteIndex } from '../lib/remote';
 
 const DAY = 86400000;
 const INTERVALS = [0, 1, 3, 7, 14, 30];
@@ -148,7 +149,18 @@ function Quiz() {
   const [adding, setAdding] = useState(false);
   const [showMine, setShowMine] = useState(false);
 
-  const bank = useMemo(() => [...QUIZ, ...custom].filter((q) => area === 'all' || q.area === area), [custom, area]);
+  const { items } = useRemoteIndex();
+  const [withAi, setWithAi] = usePersistent<boolean>('aiInQuiz', true);
+  const aiQs = useMemo<QuizQ[]>(
+    () =>
+      items.flatMap((it) =>
+        it.ai?.status === 'done' && it.ai.data
+          ? it.ai.data.questions.map((q, i) => ({ id: `ai:${it.id}:${i}`, area: it.area, q: q.q, options: q.options, answer: q.answer, why: q.why }))
+          : []
+      ),
+    [items]
+  );
+  const bank = useMemo(() => [...QUIZ, ...custom, ...(withAi ? aiQs : [])].filter((q) => area === 'all' || q.area === area), [custom, area, aiQs, withAi]);
 
   const start = () => {
     setRun([...bank].sort(() => Math.random() - 0.5).slice(0, 10));
@@ -211,6 +223,9 @@ function Quiz() {
       <button className="btn primary block" onClick={start} disabled={bank.length === 0}>
         <Icon name="quiz" size={18} /> {t('startQuiz')} ({Math.min(10, bank.length)} {t('questions')})
       </button>
+      {aiQs.length > 0 && (
+        <label className="row small"><input type="checkbox" checked={withAi} onChange={(e) => setWithAi(e.target.checked)} /> {t('aiFromFiles')} ({aiQs.length})</label>
+      )}
       <div className="row">
         <button className="btn sm" onClick={() => setShowMine((s) => !s)}>{t('myCards').replace(/tarjetas|cards/i, t('questions'))} ({custom.length})</button>
         <button className="btn sm" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> {t('newQuestion')}</button>

@@ -4,10 +4,11 @@ import { Icon } from './Icon';
 import { useApp } from '../lib/app';
 import { AREAS } from '../content/areas';
 import { SOUNDS } from '../content/sounds';
-import { uploadItem, getApiUrl, MAX_UPLOAD_BYTES } from '../lib/remote';
-import { readLS } from '../lib/storage';
+import { uploadItem, MAX_UPLOAD_BYTES } from '../lib/remote';
+import { generateStudy, canGenerate, getGeminiKey } from '../lib/ai';
 import type { AreaId, Section } from '../lib/types';
 import { Link } from 'react-router-dom';
+import { usePersistent } from '../lib/storage';
 
 const ACCEPT: Record<Section, string> = {
   materia: '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*,video/*,audio/*',
@@ -31,8 +32,8 @@ export function UploadSheet({ section: initial, onClose, linkTo }: { section?: S
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const configured = !!getApiUrl();
-  const hasCode = !!readLS<string>('uploadCode', '');
+  const hasKey = !!getGeminiKey();
+  const [useAi, setUseAi] = usePersistent<boolean>('aiOnUpload', true);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,8 +61,11 @@ export function UploadSheet({ section: initial, onClose, linkTo }: { section?: S
     }
     setBusy(true);
     try {
-      await uploadItem({ section, area: ar, title: title.trim(), description, source, link: link.trim(), extra }, file);
-      toast(t('uploaded'));
+      const item = await uploadItem({ section, area: ar, title: title.trim(), description, source, link: link.trim(), extra }, file);
+      if (section === 'materia' && useAi && hasKey && canGenerate(item)) {
+        toast(t('aiStarted'));
+        generateStudy(item.id).then(() => toast(t('aiDoneToast')));
+      } else toast(t('uploaded'));
       onClose();
     } catch (e2) {
       const m = String((e2 as Error).message);
@@ -70,17 +74,6 @@ export function UploadSheet({ section: initial, onClose, linkTo }: { section?: S
       setBusy(false);
     }
   };
-
-  if (!configured || !hasCode) {
-    return (
-      <Sheet title={t('uploadFile')} onClose={onClose}>
-        <p className="notice">{!configured ? t('notConfigured') : `${t('uploadCode')}: ${t('ajustes')} → ${t('sharedLibrary')}`}</p>
-        <Link to="/ajustes" className="btn primary block mt" onClick={onClose}>
-          <Icon name="settings" size={18} /> {t('ajustes')}
-        </Link>
-      </Sheet>
-    );
-  }
 
   return (
     <Sheet title={t('uploadFile')} onClose={onClose}>
@@ -151,7 +144,7 @@ export function UploadSheet({ section: initial, onClose, linkTo }: { section?: S
         )}
 
         <label className="field">
-          {section === 'ejercicios' ? t('mediaHint') : `${t('file')} (máx. 25 MB)`}
+          {section === 'ejercicios' ? t('mediaHint') : t('file')}
           <input className="input" type="file" accept={ACCEPT[section]} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
         {section !== 'modelos' && (
@@ -171,6 +164,18 @@ export function UploadSheet({ section: initial, onClose, linkTo }: { section?: S
           <input className="input" placeholder="Autor, año, revista / libro / URL" value={source} onChange={(e) => setSource(e.target.value)} />
         </label>
 
+        {section === 'materia' && (
+          <div className="card" style={{ padding: 12 }}>
+            <label className="row nowrap" style={{ alignItems: 'flex-start', gap: 10 }}>
+              <input type="checkbox" checked={useAi && hasKey} disabled={!hasKey} onChange={(e) => setUseAi(e.target.checked)} style={{ marginTop: 4 }} />
+              <span>
+                <b className="small">{t('aiGenerate')}</b>
+                <span className="tiny muted" style={{ display: 'block' }}>{hasKey ? t('aiGenerateHint') : t('aiNoKey')}</span>
+              </span>
+            </label>
+            {!hasKey && <Link to="/ajustes" className="btn sm mt" onClick={onClose}><Icon name="settings" size={16} /> {t('ajustes')}</Link>}
+          </div>
+        )}
         <p className="notice tiny">{t('privacyWarn')}</p>
         {err && <p style={{ color: 'var(--danger)' }}>{err}</p>}
         <button className="btn primary block" disabled={busy || !title.trim()}>

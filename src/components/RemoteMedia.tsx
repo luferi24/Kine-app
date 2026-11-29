@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { fetchFile, fileKind, driveLink, formatBytes } from '../lib/remote';
+import { fetchFile, fileKind, formatBytes } from '../lib/remote';
 import { useApp } from '../lib/app';
 import type { RemoteItem } from '../lib/types';
 import { Icon } from './Icon';
@@ -80,6 +80,9 @@ export function RemoteMedia({ item, compact = false }: { item: RemoteItem; compa
       )}
       {blob && kind === 'text' && <TextView blob={blob} />}
       {item.fileId && (kind === 'other' || (kind === 'pdf' && compact)) && <p className="notice info">{t('previewNA')}</p>}
+      {url && (kind === 'pdf' || kind === 'other') && (
+        <a className="btn sm" href={url} target="_blank" rel="noopener noreferrer"><Icon name="file" size={16} /> {t('open')}</a>
+      )}
       {item.fileId && (
         <div className="row">
           {url && (
@@ -87,9 +90,6 @@ export function RemoteMedia({ item, compact = false }: { item: RemoteItem; compa
               <Icon name="download" size={16} /> {t('download')} {formatBytes(item.size)}
             </a>
           )}
-          <a className="btn sm ghost" href={driveLink(item.fileId)} target="_blank" rel="noopener noreferrer">
-            <Icon name="cloud" size={16} /> {t('openDrive')}
-          </a>
         </div>
       )}
     </div>

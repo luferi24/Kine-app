@@ -10,7 +10,7 @@ const dict = {
   ruidos: { es: 'Ruidos respiratorios', en: 'Lung sounds' },
   ruidosShort: { es: 'Ruidos', en: 'Sounds' },
   estudio: { es: 'Estudio', en: 'Study tools' },
-  biblioteca: { es: 'Biblioteca', en: 'Library' },
+  biblioteca: { es: 'Mis archivos', en: 'My files' },
   buscar: { es: 'Buscar', en: 'Search' },
   favoritos: { es: 'Favoritos', en: 'Favorites' },
   notas: { es: 'Notas', en: 'Notes' },
@@ -42,12 +42,12 @@ const dict = {
   optional: { es: 'opcional', en: 'optional' },
   noResults: { es: 'Sin resultados.', en: 'No results.' },
   searchPlaceholder: { es: 'Buscar temas, ejercicios, ruidos…', en: 'Search topics, exercises, sounds…' },
-  sharedFiles: { es: 'Archivos compartidos', en: 'Shared files' },
+  sharedFiles: { es: 'Mis archivos', en: 'My files' },
   baseContent: { es: 'Contenido base', en: 'Base content' },
-  upload: { es: 'Subir', en: 'Upload' },
-  uploadFile: { es: 'Subir archivo', en: 'Upload file' },
-  uploading: { es: 'Subiendo…', en: 'Uploading…' },
-  uploaded: { es: 'Archivo subido.', en: 'File uploaded.' },
+  upload: { es: 'Guardar', en: 'Save' },
+  uploadFile: { es: 'Agregar archivo', en: 'Add file' },
+  uploading: { es: 'Guardando…', en: 'Saving…' },
+  uploaded: { es: 'Archivo guardado.', en: 'File saved.' },
   loading: { es: 'Cargando…', en: 'Loading…' },
   offlineReady: { es: 'Disponible sin internet', en: 'Available offline' },
   saveOffline: { es: 'Guardar sin internet', en: 'Save offline' },
@@ -177,9 +177,11 @@ const dict = {
   copied: { es: 'Copiado', en: 'Copied' },
   backup: { es: 'Respaldo', en: 'Backup' },
   backupHint: {
-    es: 'Tus notas, favoritos, tarjetas, pautas y puntajes se guardan solo en este dispositivo. Exporta un respaldo para pasarlos a otro equipo.',
-    en: 'Your notes, favorites, cards, plans and scores live only on this device. Export a backup to move them.'
+    es: 'Todo (archivos, material generado, notas, favoritos, tarjetas, pautas y puntajes) se guarda solo en este dispositivo. Exporta un respaldo para no perderlo o pasarlo a otro equipo.',
+    en: 'Everything (files, generated material, notes, favorites, cards, plans, scores) lives only on this device. Export a backup to keep it safe or move it.'
   },
+  exportFull: { es: 'Respaldo completo (con archivos)', en: 'Full backup (with files)' },
+  exportLight: { es: 'Respaldo liviano (sin archivos)', en: 'Light backup (no files)' },
   exportBackup: { es: 'Exportar respaldo', en: 'Export backup' },
   importBackup: { es: 'Importar respaldo', en: 'Import backup' },
   imported: { es: 'Respaldo importado.', en: 'Backup imported.' },
@@ -196,8 +198,8 @@ const dict = {
     en: 'GoKine is a study and support tool. It does not replace clinical judgement or your institution’s current guidelines.'
   },
   privacyWarn: {
-    es: 'Lo que subes queda visible para cualquiera con el enlace. No subas datos de pacientes ni material con derechos de autor sin permiso.',
-    en: 'Uploads are visible to anyone with the link. Do not upload patient data or copyrighted material without permission.'
+    es: 'Tus archivos se guardan solo en este dispositivo. Si activas la IA, el archivo se envía a Google (Gemini) para generar el material. No subas datos identificables de pacientes.',
+    en: 'Your files are stored only on this device. If AI is on, the file is sent to Google (Gemini) to generate the material. Do not upload identifiable patient data.'
   },
   confirmDelete: { es: '¿Eliminar definitivamente?', en: 'Delete permanently?' },
   fileTooBig: { es: 'El archivo supera el máximo de 25 MB.', en: 'File exceeds the 25 MB limit.' },
@@ -210,19 +212,58 @@ const dict = {
   },
   areas: { es: 'Áreas', en: 'Areas' },
   quickAccess: { es: 'Accesos rápidos', en: 'Quick access' },
-  recentUploads: { es: 'Últimos archivos compartidos', en: 'Latest shared files' },
+  recentUploads: { es: 'Mis últimos archivos', en: 'My latest files' },
   items: { es: 'elementos', en: 'items' },
   setupDone: { es: 'Biblioteca conectada.', en: 'Library connected.' },
   pdfPage: { es: 'Página', en: 'Page' },
   previewNA: {
-    es: 'Este tipo de archivo no se puede previsualizar aquí. Descárgalo o ábrelo en Drive.',
-    en: 'This file type cannot be previewed here. Download it or open it in Drive.'
+    es: 'Este tipo de archivo no se puede previsualizar aquí. Ábrelo o descárgalo.',
+    en: 'This file type cannot be previewed here. Open or download it.'
   },
   openDrive: { es: 'Abrir en Drive', en: 'Open in Drive' },
   all: { es: 'Todo', en: 'All' },
   link: { es: 'Enlace (YouTube u otro)', en: 'Link (YouTube or other)' },
   orLink: { es: 'o pega un enlace', en: 'or paste a link' },
-  needFileOrLink: { es: 'Adjunta un archivo o un enlace.', en: 'Attach a file or a link.' }
+  needFileOrLink: { es: 'Adjunta un archivo o un enlace.', en: 'Attach a file or a link.' },
+  // IA
+  ai: { es: 'Inteligencia artificial', en: 'Artificial intelligence' },
+  aiStudy: { es: 'Material de estudio (IA)', en: 'Study material (AI)' },
+  aiGenerate: { es: 'Generar material con IA', en: 'Generate material with AI' },
+  aiGenerateHint: {
+    es: 'Resumen, puntos importantes, preguntas, casos clínicos y fármacos (español e inglés).',
+    en: 'Summary, key points, questions, clinical cases and drugs (Spanish and English).'
+  },
+  aiRegenerate: { es: 'Volver a generar', en: 'Regenerate' },
+  aiPending: { es: 'Generando material con IA… puede tardar 1–2 minutos. Puedes seguir usando la app.', en: 'Generating AI material… may take 1–2 minutes. You can keep using the app.' },
+  aiStarted: { es: 'Archivo guardado. Generando material con IA…', en: 'File saved. Generating AI material…' },
+  aiDoneToast: { es: 'Material de estudio listo ✓', en: 'Study material ready ✓' },
+  aiNoKey: { es: 'Para generar material con IA, agrega tu clave gratuita de Gemini en Ajustes.', en: 'To generate AI material, add your free Gemini key in Settings.' },
+  aiUnsupported: { es: 'Este tipo de archivo no se puede analizar con IA (usa PDF, imagen, Word, PowerPoint, texto o audio).', en: 'This file type cannot be analysed (use PDF, image, Word, PowerPoint, text or audio).' },
+  aiDisclaimer: { es: 'Generado con IA (Gemini). Puede contener errores: verifica con fuentes confiables.', en: 'AI-generated (Gemini). May contain errors: verify with reliable sources.' },
+  summary: { es: 'Resumen', en: 'Summary' },
+  keyPoints: { es: 'Puntos importantes', en: 'Key points' },
+  cases: { es: 'Casos clínicos', en: 'Clinical cases' },
+  drugs: { es: 'Fármacos', en: 'Drugs' },
+  drugGroup: { es: 'Grupo', en: 'Class' },
+  drugUse: { es: 'Uso', en: 'Use' },
+  drugKine: { es: 'Relevancia para la sesión', en: 'Relevance for the session' },
+  showAnswer: { es: 'Ver discusión', en: 'Show discussion' },
+  noDrugs: { es: 'No se identificaron fármacos relevantes para este tema.', en: 'No relevant drugs identified for this topic.' },
+  geminiKey: { es: 'Clave de Gemini (API key)', en: 'Gemini API key' },
+  geminiModel: { es: 'Modelo', en: 'Model' },
+  geminiHint: {
+    es: 'Gratis: entra a aistudio.google.com/apikey con tu cuenta de Google → "Create API key" → cópiala y pégala aquí. Se guarda solo en este dispositivo.',
+    en: 'Free: go to aistudio.google.com/apikey with your Google account → "Create API key" → paste it here. Stored only on this device.'
+  },
+  getKey: { es: 'Obtener clave gratis', en: 'Get a free key' },
+  keyOk: { es: 'Clave válida ✓', en: 'Key valid ✓' },
+  aiFromFiles: { es: 'Incluir preguntas generadas de mis archivos', en: 'Include questions generated from my files' },
+  storageUsed: { es: 'Espacio usado', en: 'Storage used' },
+  confirmDeleteFile: { es: '¿Eliminar este archivo y su material generado?', en: 'Delete this file and its generated material?' },
+  aiErr_no_key: { es: 'Falta la clave de Gemini (Ajustes).', en: 'Gemini key missing (Settings).' },
+  aiErr_invalid_key: { es: 'La clave de Gemini no es válida. Revísala en Ajustes.', en: 'Invalid Gemini key. Check Settings.' },
+  aiErr_quota: { es: 'Se alcanzó el límite gratuito de Gemini. Intenta más tarde.', en: 'Gemini free quota reached. Try later.' },
+  aiErr_model_not_found: { es: 'El modelo no existe. Deja el campo Modelo vacío en Ajustes.', en: 'Model not found. Leave the Model field empty in Settings.' }
 } satisfies Record<string, L>;
 
 export type Key = keyof typeof dict;

@@ -1,80 +1,31 @@
+/**
+ * Biblioteca PERSONAL: los archivos que sube cada persona se guardan solo en su dispositivo (IndexedDB).
+ * (El nombre del módulo se mantiene por compatibilidad con el resto del código.)
+ */
 import { useEffect, useState } from 'react';
-import { get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, createStore } from 'idb-keyval';
-import { readLS, writeLS } from './storage';
-import { DEFAULT_API_URL } from '../config';
+import { get as idbGet, set as idbSet, del as idbDel, keys as idbKeys, entries as idbEntries, createStore } from 'idb-keyval';
 import type { RemoteItem, Section, AreaId } from './types';
 
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 const fileStore = createStore('gokine-files', 'files');
+const itemStore = createStore('gokine-items', 'items');
 
-export function getApiUrl(): string {
-  return (readLS<string>('apiUrl', '') || DEFAULT_API_URL || '').trim();
-}
-
-export function getDeviceToken(): string {
-  let t = readLS<string>('deviceToken', '');
-  if (!t) {
-    const a = new Uint8Array(16);
-    crypto.getRandomValues(a);
-    t = Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
-    writeLS('deviceToken', t);
-  }
-  return t;
-}
-
-/** IDs de lo que subió este dispositivo (para permitir eliminarlo). */
-export function myUploads(): string[] {
-  return readLS<string[]>('myUploads', []);
-}
-
-async function getJSON(url: string) {
-  const r = await fetch(url, { method: 'GET', redirect: 'follow' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
-}
-
-async function postJSON(body: unknown) {
-  const url = getApiUrl();
-  if (!url) throw new Error('not_configured');
-  const r = await fetch(url, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body)
-  });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'error');
-  return j;
-}
-
-// ---------- índice compartido (estado global sencillo) ----------
-type IndexState = { items: RemoteItem[]; loading: boolean; error: string | null; updatedAt: string | null };
-let state: IndexState = {
-  items: readLS<RemoteItem[]>('remoteIndex', []),
-  loading: false,
-  error: null,
-  updatedAt: readLS<string | null>('remoteIndexAt', null)
-};
-const subs = new Set<(s: IndexState) => void>();
-function setState(p: Partial<IndexState>) {
+// ---------- estado global sencillo ----------
+type LibState = { items: RemoteItem[]; loading: boolean; error: string | null; updatedAt: string | null };
+let state: LibState = { items: [], loading: true, error: null, updatedAt: null };
+const subs = new Set<(s: LibState) => void>();
+function setState(p: Partial<LibState>) {
   state = { ...state, ...p };
   subs.forEach((f) => f(state));
 }
+const sortItems = (a: RemoteItem[]) => [...a].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
 
 export async function refreshIndex() {
-  const url = getApiUrl();
-  if (!url) return;
-  setState({ loading: true, error: null });
   try {
-    const j = await getJSON(url + (url.includes('?') ? '&' : '?') + 'action=list');
-    if (!j.ok) throw new Error(j.error || 'error');
-    const now = new Date().toISOString();
-    writeLS('remoteIndex', j.items);
-    writeLS('remoteIndexAt', now);
-    setState({ items: j.items, loading: false, updatedAt: now });
+    const all = await idbEntries<string, RemoteItem>(itemStore);
+    setState({ items: sortItems(all.map(([, v]) => v)), loading: false, error: null, updatedAt: new Date().toISOString() });
   } catch (e) {
-    setState({ loading: false, error: navigator.onLine ? String((e as Error).message) : 'offline' });
+    setState({ loading: false, error: String((e as Error).message || e) });
   }
 }
 
@@ -86,10 +37,16 @@ export function useRemoteIndex() {
     if (!started) {
       started = true;
       refreshIndex();
+      // Pedir almacenamiento persistente para que el navegador no borre los archivos.
+      navigator.storage?.persist?.().catch(() => undefined);
     }
     return () => void subs.delete(setS);
   }, []);
-  return { ...s, configured: !!getApiUrl(), refresh: refreshIndex };
+  return { ...s, configured: true, refresh: refreshIndex };
+}
+
+export function getItem(id: string) {
+  return state.items.find((i) => i.id === id);
 }
 
 export function filterRemote(items: RemoteItem[], section: Section, area: AreaId | 'all') {
@@ -97,22 +54,6 @@ export function filterRemote(items: RemoteItem[], section: Section, area: AreaId
 }
 
 // ---------- archivos ----------
-function b64ToBlob(b64: string, mime: string) {
-  const bin = atob(b64);
-  const arr = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  return new Blob([arr], { type: mime });
-}
-
-function fileToB64(file: File): Promise<string> {
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => res(String(fr.result).split(',')[1] ?? '');
-    fr.onerror = () => rej(fr.error);
-    fr.readAsDataURL(file);
-  });
-}
-
 export async function getCachedFile(fileId: string): Promise<Blob | undefined> {
   try {
     return await idbGet<Blob>(fileId, fileStore);
@@ -121,41 +62,23 @@ export async function getCachedFile(fileId: string): Promise<Blob | undefined> {
   }
 }
 
-/** Obtiene el archivo (desde caché local o desde el servidor) y lo deja guardado para uso sin internet. */
 export async function fetchFile(item: RemoteItem): Promise<Blob> {
   if (!item.fileId) throw new Error('no_file');
-  const cached = await getCachedFile(item.fileId);
-  if (cached) return cached;
-  const url = getApiUrl();
-  if (!url) throw new Error('not_configured');
-  const j = await getJSON(url + (url.includes('?') ? '&' : '?') + 'action=file&id=' + encodeURIComponent(item.fileId));
-  if (!j.ok) throw new Error(j.error || 'error');
-  const blob = b64ToBlob(j.data, item.mime || j.mime || 'application/octet-stream');
-  try {
-    await idbSet(item.fileId, blob, fileStore);
-  } catch {
-    /* sin espacio: se usa igual sin guardar */
-  }
-  return blob;
+  const b = await getCachedFile(item.fileId);
+  if (!b) throw new Error('missing_file');
+  return b;
 }
 
 export async function offlineStats() {
   try {
+    const est = await navigator.storage?.estimate?.();
     const ks = await idbKeys(fileStore);
     let bytes = 0;
-    for (const k of ks) {
-      const b = await idbGet<Blob>(k, fileStore);
-      bytes += b?.size ?? 0;
-    }
-    return { count: ks.length, bytes };
+    for (const k of ks) bytes += (await idbGet<Blob>(k, fileStore))?.size ?? 0;
+    return { count: ks.length, bytes, quota: est?.quota ?? 0 };
   } catch {
-    return { count: 0, bytes: 0 };
+    return { count: 0, bytes: 0, quota: 0 };
   }
-}
-
-export async function clearOffline() {
-  const ks = await idbKeys(fileStore);
-  await Promise.all(ks.map((k) => idbDel(k, fileStore)));
 }
 
 export interface UploadMeta {
@@ -170,51 +93,62 @@ export interface UploadMeta {
 
 export async function uploadItem(meta: UploadMeta, file?: File | null) {
   if (file && file.size > MAX_UPLOAD_BYTES) throw new Error('too_big');
-  const payload: Record<string, unknown> = {
-    action: 'upload',
-    code: readLS<string>('uploadCode', ''),
-    ownerToken: getDeviceToken(),
-    meta: { ...meta, author: readLS<string>('authorName', '') }
+  const id = crypto.randomUUID();
+  const item: RemoteItem = {
+    id,
+    section: meta.section,
+    area: meta.area,
+    title: meta.title.slice(0, 200),
+    description: meta.description,
+    source: meta.source,
+    link: /^https?:\/\//.test(meta.link || '') ? meta.link : '',
+    extra: meta.extra ?? {},
+    createdAt: new Date().toISOString()
   };
   if (file) {
-    payload.file = { name: file.name, mime: file.type || guessMime(file.name), data: await fileToB64(file) };
+    item.fileId = 'f-' + id;
+    item.fileName = file.name;
+    item.mime = file.type || guessMime(file.name);
+    item.size = file.size;
+    await idbSet(item.fileId, new Blob([file], { type: item.mime }), fileStore);
   }
-  const j = await postJSON(payload);
-  const item = j.item as RemoteItem;
-  writeLS('myUploads', [item.id, ...myUploads()]);
-  if (file && item.fileId) {
-    try {
-      await idbSet(item.fileId, file, fileStore);
-    } catch { /* */ }
-  }
-  setState({ items: [item, ...state.items] });
-  writeLS('remoteIndex', state.items);
+  await idbSet(id, item, itemStore);
+  setState({ items: sortItems([item, ...state.items]) });
   return item;
 }
 
-export async function deleteItem(item: RemoteItem, adminCode?: string) {
-  await postJSON({ action: 'delete', id: item.id, ownerToken: getDeviceToken(), code: adminCode || undefined });
+export async function updateItem(id: string, patch: Partial<RemoteItem>) {
+  const cur = (await idbGet<RemoteItem>(id, itemStore)) ?? getItem(id);
+  if (!cur) return;
+  const next = { ...cur, ...patch };
+  await idbSet(id, next, itemStore);
+  setState({ items: state.items.map((i) => (i.id === id ? next : i)) });
+  return next;
+}
+
+export async function deleteItem(item: RemoteItem) {
   if (item.fileId) await idbDel(item.fileId, fileStore).catch(() => undefined);
+  await idbDel(item.id, itemStore);
   setState({ items: state.items.filter((i) => i.id !== item.id) });
-  writeLS('remoteIndex', state.items);
 }
 
-export async function checkCode(code: string): Promise<'admin' | 'uploader' | null> {
-  try {
-    const j = await postJSON({ action: 'check', code });
-    return j.role;
-  } catch {
-    return null;
+/** Para respaldo completo */
+export async function allItemsWithFiles() {
+  const items = (await idbEntries<string, RemoteItem>(itemStore)).map(([, v]) => v);
+  const files: Record<string, Blob> = {};
+  for (const it of items) {
+    if (it.fileId) {
+      const b = await getCachedFile(it.fileId);
+      if (b) files[it.fileId] = b;
+    }
   }
+  return { items, files };
 }
 
-export async function ping(url: string): Promise<boolean> {
-  try {
-    const j = await getJSON(url.trim());
-    return j.ok && j.app === 'GoKine';
-  } catch {
-    return false;
-  }
+export async function restoreItems(items: RemoteItem[], files: Record<string, Blob>) {
+  for (const [k, b] of Object.entries(files)) await idbSet(k, b, fileStore);
+  for (const it of items) await idbSet(it.id, it, itemStore);
+  await refreshIndex();
 }
 
 export function guessMime(name: string): string {
@@ -222,10 +156,11 @@ export function guessMime(name: string): string {
   const map: Record<string, string> = {
     glb: 'model/gltf-binary', gltf: 'model/gltf+json', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4',
     ogg: 'audio/ogg', pdf: 'application/pdf', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
-    gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+    gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic',
     doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain'
+    xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    txt: 'text/plain', md: 'text/markdown', csv: 'text/csv'
   };
   return map[ext] || 'application/octet-stream';
 }
@@ -246,9 +181,6 @@ export function formatBytes(n?: number) {
   if (!n) return '';
   if (n < 1024) return n + ' B';
   if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
-  return (n / 1024 / 1024).toFixed(1) + ' MB';
-}
-
-export function driveLink(fileId: string) {
-  return `https://drive.google.com/file/d/${fileId}/view`;
+  if (n < 1024 ** 3) return (n / 1024 / 1024).toFixed(1) + ' MB';
+  return (n / 1024 ** 3).toFixed(1) + ' GB';
 }

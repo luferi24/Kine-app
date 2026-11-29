@@ -12,7 +12,8 @@ App web de kinesiología con diseño futurista, pensada primero para celular e i
 | **Modelos 3D** | Rodilla, pulmones, columna lumbar, encéfalo y oído interno. Se rotan, se acercan, se separan las piezas y se toca una estructura para ver su descripción. También muestra modelos `.glb` subidos. |
 | **Ruidos respiratorios** | Biblioteca con grabaciones reales (SPRSound, CC BY 4.0) que muestra la forma de onda y los eventos anotados, más un modo práctica con puntaje y racha. Acepta audios subidos y clasificados por tipo. |
 | **Estudio** | Flashcards con repaso espaciado y quiz, ambos con contenido base y la opción de crear contenido propio. |
-| **Biblioteca** | Todos los archivos compartidos. Cada archivo abierto queda guardado para usarlo sin internet. |
+| **Mis archivos** | Todo lo que subes queda guardado **solo en tu dispositivo**, funciona sin internet y no necesita cuenta ni código. |
+| **IA (Gemini)** | Al subir un archivo de Materia (PDF, imagen, Word, PowerPoint, texto o audio) se genera, en español e inglés: resumen, puntos importantes, preguntas, casos clínicos y fármacos. Las preguntas se suman al Quiz. Cada persona usa su propia clave gratuita de Gemini. |
 | **Personal** | Favoritos, notas, buscador global y respaldo (exportar e importar). |
 
 ## Publicar (GitHub Pages)
@@ -21,9 +22,16 @@ App web de kinesiología con diseño futurista, pensada primero para celular e i
 2. En GitHub, ve a **Settings → Pages → Source: GitHub Actions**.
 3. Cada `push` publica la app automáticamente en `https://<usuario>.github.io/Kine-app/`. El workflow está en `.github/workflows/deploy.yml`.
 
-## Biblioteca compartida
+## IA con Gemini (gratis)
 
-Ver [`apps-script/README.md`](apps-script/README.md). Es un Google Apps Script gratuito que guarda los archivos en tu Google Drive.
+1. Entra a <https://aistudio.google.com/apikey> con tu cuenta de Google y pulsa **Create API key**.
+2. En GoKine: **Ajustes → Inteligencia artificial**, pega la clave y pulsa **Probar conexión**.
+
+La clave se guarda solo en tu dispositivo. Los archivos se envían a Google solo cuando se genera el material.
+
+## Respaldo
+
+Como todo queda en el dispositivo, usa **Ajustes → Respaldo completo (con archivos)** para descargar un `.zip`. Para restaurarlo en otro equipo, usa **Importar respaldo**.
 
 ## Desarrollo
 
@@ -33,7 +41,7 @@ npm run dev      # http://localhost:5173
 npm run build    # genera dist/
 ```
 
-Tecnologías: Vite, React, TypeScript, three.js (3D), pdf.js (PDF), Workbox (offline) e idb-keyval (archivos guardados en el dispositivo).
+Tecnologías: Vite, React, TypeScript, three.js (3D), pdf.js (PDF), Workbox (offline), idb-keyval (archivos en el dispositivo), fflate (Word/PowerPoint y respaldos) y la API de Gemini.
 
 ## Agregar contenido base
 

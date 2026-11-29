@@ -60,4 +60,24 @@ export interface RemoteItem {
   extra?: Record<string, unknown>;
   createdAt: string;
   ownerHash?: string;
+  /** Material de estudio generado con IA */
+  ai?: AiState;
+}
+
+export interface AiQuestion { q: L; options: LList; answer: number; why: L }
+export interface AiCase { title: L; presentation: L; questions: LList; discussion: L }
+export interface AiDrug { name: string; group: L; use: L; kine: L }
+export interface AiStudy {
+  summary: L;
+  keyPoints: L[];
+  questions: AiQuestion[];
+  cases: AiCase[];
+  drugs: AiDrug[];
+}
+export interface AiState {
+  status: 'pending' | 'done' | 'error';
+  data?: AiStudy;
+  error?: string;
+  model?: string;
+  updatedAt: string;
 }
