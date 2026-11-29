@@ -74,7 +74,66 @@ async function apiError(r: Response) {
   if ((r.status === 400 || r.status === 401 || r.status === 403) && /API key|permission|unauth/i.test(msg)) return 'invalid_key';
   if (r.status === 429) return 'quota';
   if (r.status === 404) return 'model_not_found';
+  if (r.status === 503 || r.status === 500 || /overloaded|high demand|unavailable/i.test(msg)) return 'overloaded';
   return msg;
+}
+
+/** Errores en los que conviene probar otro modelo. */
+const RETRYABLE = new Set(['overloaded', 'quota', 'model_not_found']);
+const FALLBACKS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+
+let listedModels: string[] | null = null;
+/** Modelos "flash" disponibles para esta clave (se consulta una vez). */
+async function availableFlashModels(key: string): Promise<string[]> {
+  if (listedModels) return listedModels;
+  try {
+    const r = await fetch(withKey(`${API}/v1beta/models?pageSize=200`, key));
+    const j = await r.json();
+    listedModels = ((j.models ?? []) as { name: string; supportedGenerationMethods?: string[] }[])
+      .filter((m) => /flash/.test(m.name) && !/image|tts|audio|live|embedding|thinking-exp/.test(m.name) && m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''))
+      .sort((a, b) => b.localeCompare(a));
+  } catch {
+    listedModels = [];
+  }
+  return listedModels;
+}
+
+/**
+ * Llama a generateContent probando varios modelos si uno está saturado, sin cuota o no existe.
+ * Devuelve la respuesta JSON y el modelo que funcionó.
+ */
+async function generateWithFallback(key: string, preferred: string, body: unknown, onModel?: (m: string) => void) {
+  const tried = new Set<string>();
+  let lastErr = 'overloaded';
+  const tryModel = async (model: string) => {
+    tried.add(model);
+    onModel?.(model);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await fetch(withKey(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`, key), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (r.ok) return { json: await r.json(), model };
+      lastErr = await apiError(r);
+      if (lastErr !== 'overloaded') break;
+      await new Promise((res) => setTimeout(res, 2500));
+    }
+    if (!RETRYABLE.has(lastErr)) throw new Error(lastErr);
+    return null;
+  };
+  for (const m of [preferred, ...FALLBACKS]) {
+    if (!m || tried.has(m)) continue;
+    const res = await tryModel(m);
+    if (res) return res;
+  }
+  for (const m of await availableFlashModels(key)) {
+    if (tried.has(m)) continue;
+    const res = await tryModel(m);
+    if (res) return res;
+  }
+  throw new Error(lastErr);
 }
 
 /** Sube un archivo grande a la API de archivos de Gemini y espera a que esté listo. */
@@ -176,20 +235,14 @@ export async function generateStudy(itemId: string): Promise<void> {
     if (item.description) parts.push({ text: `Descripción del usuario: ${item.description}` });
     parts.push({ text: prompt(item) });
 
-    const r = await fetch(withKey(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`, key), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4, maxOutputTokens: 32768 }
-      })
+    const { json: j, model: used } = await generateWithFallback(key, model, {
+      contents: [{ role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4, maxOutputTokens: 32768 }
     });
-    if (!r.ok) throw new Error(await apiError(r));
-    const j = await r.json();
     const text: string = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
     if (!text) throw new Error(j.promptFeedback?.blockReason ? 'blocked' : 'empty_response');
     const data = sanitize(JSON.parse(text));
-    await updateItem(itemId, { ai: { status: 'done', data, model, updatedAt: new Date().toISOString() } });
+    await updateItem(itemId, { ai: { status: 'done', data, model: used, updatedAt: new Date().toISOString() } });
   } catch (e) {
     await updateItem(itemId, { ai: { status: 'error', error: netError(e), model, updatedAt: new Date().toISOString() } });
   }
@@ -225,12 +278,7 @@ export async function testGemini(rawKey: string, model: string): Promise<'ok' | 
   const key = cleanKey(rawKey);
   if (key.length < 20) return 'truncated_key';
   try {
-    const r = await fetch(withKey(`${API}/v1beta/models/${encodeURIComponent(model || DEFAULT_MODEL)}:generateContent`, key), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo: OK' }] }], generationConfig: { maxOutputTokens: 20 } })
-    });
-    if (!r.ok) return await apiError(r);
+    await generateWithFallback(key, model || DEFAULT_MODEL, { contents: [{ parts: [{ text: 'Responde solo: OK' }] }], generationConfig: { maxOutputTokens: 20 } });
     return 'ok';
   } catch (e) {
     return netError(e);

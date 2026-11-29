@@ -263,6 +263,10 @@ const dict = {
   aiErr_no_key: { es: 'Falta la clave de Gemini (Ajustes).', en: 'Gemini key missing (Settings).' },
   aiErr_invalid_key: { es: 'La clave de Gemini no es válida. Revísala en Ajustes.', en: 'Invalid Gemini key. Check Settings.' },
   aiErr_quota: { es: 'Se alcanzó el límite gratuito de Gemini. Intenta más tarde.', en: 'Gemini free quota reached. Try later.' },
+  aiErr_overloaded: {
+    es: 'Los servidores de Gemini están saturados en este momento (es temporal). Tu clave sí funciona: intenta de nuevo en unos minutos.',
+    en: 'Gemini servers are busy right now (temporary). Your key works: try again in a few minutes.'
+  },
   aiErr_network: {
     es: 'No se pudo conectar con Google. Revisa tu internet y, si usas un bloqueador de contenido, VPN o "Relay privado" de iCloud, desactívalo e intenta de nuevo.',
     en: 'Could not reach Google. Check your connection and disable any content blocker, VPN or iCloud Private Relay, then retry.'
